@@ -16,6 +16,12 @@
 // Main constants
 #define BUTTON_HOLD_REPEAT_MS 100
 #define SYSTEM_ENTRANCE_ANIMATION_MS 400
+#ifdef PBL_TOUCH
+// Distance a touch may move and still count as a tap
+#define TOUCH_TAP_SLOP_PX 12
+// Vertical drag distance per timer increment when scrubbing
+#define TOUCH_DRAG_STEP_PX 16
+#endif
 
 // Main data structure
 static struct {
@@ -77,12 +83,8 @@ static void prv_back_click_handler(ClickRecognizerRef recognizer, void *ctx) {
   layer_mark_dirty(main_data.layer);
 }
 
-// Up click handler
-static void prv_up_click_handler(ClickRecognizerRef recognizer, void *ctx) {
-  // rewind timer if clicked while timer is going off
-  if (main_timer_rewind() || main_data.control_mode == ControlModeCounting) {
-    return;
-  }
+// Increment the currently focused time field
+static void prv_timer_increment_action(bool animate) {
   // increment timer
   int64_t increment;
   if (main_data.control_mode == ControlModeEditHr) {
@@ -109,11 +111,44 @@ static void prv_up_click_handler(ClickRecognizerRef recognizer, void *ctx) {
     main_data.control_mode = ControlModeEditMin;
   }
   // animate and refresh
-  if (!click_recognizer_is_repeating(recognizer)) {
+  if (animate) {
     drawing_start_bounce_animation(true);
   }
   drawing_update();
   layer_mark_dirty(main_data.layer);
+}
+
+// Decrement the currently focused time field
+static void prv_timer_decrement_action(bool animate) {
+  // decrement timer
+  int64_t increment;
+  if (main_data.control_mode == ControlModeEditHr) {
+    increment = -MSEC_IN_HR;
+  } else if (main_data.control_mode == ControlModeEditMin) {
+    increment = -MSEC_IN_MIN;
+  } else {
+    increment = -MSEC_IN_SEC;
+  }
+  timer_increment(increment);
+  // check if switched out of ControlModeEditHr
+  if (timer_get_value_ms() / MSEC_IN_HR == 0 && main_data.control_mode == ControlModeEditHr) {
+    main_data.control_mode = ControlModeEditMin;
+  }
+  // animate and refresh
+  if (animate) {
+    drawing_start_bounce_animation(false);
+  }
+  drawing_update();
+  layer_mark_dirty(main_data.layer);
+}
+
+// Up click handler
+static void prv_up_click_handler(ClickRecognizerRef recognizer, void *ctx) {
+  // rewind timer if clicked while timer is going off
+  if (main_timer_rewind() || main_data.control_mode == ControlModeCounting) {
+    return;
+  }
+  prv_timer_increment_action(!click_recognizer_is_repeating(recognizer));
 }
 
 // Select click handler
@@ -171,26 +206,7 @@ static void prv_down_click_handler(ClickRecognizerRef recognizer, void *ctx) {
   if (main_timer_rewind() || main_data.control_mode == ControlModeCounting) {
     return;
   }
-  // increment timer
-  int64_t increment;
-  if (main_data.control_mode == ControlModeEditHr) {
-    increment = -MSEC_IN_HR;
-  } else if (main_data.control_mode == ControlModeEditMin) {
-    increment = -MSEC_IN_MIN;
-  } else {
-    increment = -MSEC_IN_SEC;
-  }
-  timer_increment(increment);
-  // check if switched out of ControlModeEditHr
-  if (timer_get_value_ms() / MSEC_IN_HR == 0 && main_data.control_mode == ControlModeEditHr) {
-    main_data.control_mode = ControlModeEditMin;
-  }
-  // animate and refresh
-  if (!click_recognizer_is_repeating(recognizer)) {
-    drawing_start_bounce_animation(false);
-  }
-  drawing_update();
-  layer_mark_dirty(main_data.layer);
+  prv_timer_decrement_action(!click_recognizer_is_repeating(recognizer));
 }
 
 // Click configuration provider
@@ -205,6 +221,128 @@ static void prv_click_config_provider(void *ctx) {
   window_single_repeating_click_subscribe(BUTTON_ID_DOWN, BUTTON_HOLD_REPEAT_MS,
                                           prv_down_click_handler);
 }
+
+#ifdef PBL_TOUCH
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// Touch Input (Pebble Time 2)
+//
+
+// Touch data
+static struct {
+  GPoint start;               //< The position of the last touchdown
+  int16_t last_step_y;        //< The y position at which the last drag step was applied
+  bool dragging;              //< Whether the current gesture moved beyond the tap slop
+  bool consumed;              //< Whether the current gesture has been fully handled
+  AppTimer *long_press_timer; //< The AppTimer used to detect a long press
+} touch_data;
+
+// Cancel any scheduled long press detection
+static void prv_touch_cancel_long_press(void) {
+  if (touch_data.long_press_timer) {
+    app_timer_cancel(touch_data.long_press_timer);
+    touch_data.long_press_timer = NULL;
+  }
+}
+
+// Long press timer callback, mirrors holding the select button
+static void prv_touch_long_press_callback(void *data) {
+  touch_data.long_press_timer = NULL;
+  touch_data.consumed = true;
+  prv_select_long_click_handler(NULL, NULL);
+}
+
+// Handle a completed tap gesture
+static void prv_touch_tap(GPoint point) {
+  // pause when tapped while counting, mirrors the select button
+  if (main_data.control_mode == ControlModeCounting) {
+    prv_select_click_handler(NULL, NULL);
+    return;
+  }
+  // check for taps directly on a time field
+  const struct {
+    uint8_t field;
+    ControlMode mode;
+  } field_modes[] = {{0, ControlModeEditHr}, {2, ControlModeEditMin}, {4, ControlModeEditSec}};
+  for (uint8_t ii = 0; ii < ARRAY_LENGTH(field_modes); ii++) {
+    GRect bounds = drawing_get_field_bounds(field_modes[ii].field);
+    if (!grect_contains_point(&bounds, &point)) {
+      continue;
+    }
+    if (main_data.control_mode == field_modes[ii].mode) {
+      // tapping the focused field behaves like the select button
+      prv_select_click_handler(NULL, NULL);
+    } else {
+      // tapping any other field focuses it for editing
+      main_data.control_mode = field_modes[ii].mode;
+      drawing_update();
+      layer_mark_dirty(main_data.layer);
+    }
+    return;
+  }
+  // tapping above or below the time increments or decrements the focused field
+  GRect sec_bounds = drawing_get_field_bounds(4);
+  if (point.y < sec_bounds.origin.y) {
+    prv_timer_increment_action(true);
+  } else if (point.y >= sec_bounds.origin.y + sec_bounds.size.h) {
+    prv_timer_decrement_action(true);
+  }
+}
+
+// TouchService event handler
+static void prv_touch_handler(const TouchEvent *event, void *context) {
+  switch (event->type) {
+  case TouchEvent_Touchdown:
+    touch_data.start = GPoint(event->x, event->y);
+    touch_data.last_step_y = event->y;
+    touch_data.dragging = false;
+    // touching the screen while the timer is going off rewinds it, like any button
+    touch_data.consumed = main_timer_rewind();
+    prv_touch_cancel_long_press();
+    if (touch_data.consumed) {
+      layer_mark_dirty(main_data.layer);
+    } else {
+      touch_data.long_press_timer =
+          app_timer_register(BUTTON_HOLD_RESET_MS, prv_touch_long_press_callback, NULL);
+    }
+    break;
+  case TouchEvent_PositionUpdate: {
+    if (touch_data.consumed) {
+      break;
+    }
+    if (!touch_data.dragging) {
+      if (abs(event->x - touch_data.start.x) < TOUCH_TAP_SLOP_PX &&
+          abs(event->y - touch_data.start.y) < TOUCH_TAP_SLOP_PX) {
+        break;
+      }
+      touch_data.dragging = true;
+      touch_data.last_step_y = event->y;
+      prv_touch_cancel_long_press();
+    }
+    // vertical drags scrub the focused field while editing, dragging up increments
+    if (main_data.control_mode == ControlModeCounting) {
+      break;
+    }
+    int16_t steps = (touch_data.last_step_y - event->y) / TOUCH_DRAG_STEP_PX;
+    if (steps) {
+      for (int16_t ii = 0; ii < steps; ii++) {
+        prv_timer_increment_action(false);
+      }
+      for (int16_t ii = 0; ii > steps; ii--) {
+        prv_timer_decrement_action(false);
+      }
+      touch_data.last_step_y -= steps * TOUCH_DRAG_STEP_PX;
+    }
+    break;
+  }
+  case TouchEvent_Liftoff:
+    prv_touch_cancel_long_press();
+    if (!touch_data.consumed && !touch_data.dragging) {
+      prv_touch_tap(touch_data.start);
+    }
+    break;
+  }
+}
+#endif
 
 // AppTimer callback
 static void prv_app_timer_callback(void *data) {
@@ -275,6 +413,10 @@ static void prv_initialize(void) {
   drawing_initialize(main_data.layer);
   // subscribe to tick timer service
   tick_timer_service_subscribe(MINUTE_UNIT, prv_tick_timer_service_callback);
+#ifdef PBL_TOUCH
+  // subscribe to touch service
+  touch_service_subscribe(prv_touch_handler, NULL);
+#endif
   // start refreshing
   AppLaunchReason reason = launch_reason();
   if (reason == APP_LAUNCH_QUICK_LAUNCH || reason == APP_LAUNCH_WAKEUP) {
@@ -290,6 +432,10 @@ static void prv_initialize(void) {
 
 // Terminate the program
 static void prv_terminate(void) {
+#ifdef PBL_TOUCH
+  // unsubscribe from touch service
+  touch_service_unsubscribe();
+#endif
   // unsubscribe from timer service
   tick_timer_service_unsubscribe();
   // schedule wakeup

@@ -5,6 +5,12 @@ the WakeUp api, so there is no need to keep the app open. Once the timer has gon
 it is running, long pressing the select button will reset the timer. Additionally, starting a timer
 from 0:00 will cause Timer+ to go into stopwatch mode.
 
+On the Pebble Time 2 the timer can also be controlled by touch: tap a time field to focus it, tap
+the focused field to advance (and start the timer), tap above or below the time to increment or
+decrement, drag up or down to quickly scrub the focused value, tap while counting to pause, and
+long press anywhere to reset. Touching the screen while the alarm is going off silences it, just
+like any button.
+
 |                             Aplite                              |                      Basalt                       |                      Chalk                      |                             Diorite                              |                      Emery                      |                             Flint                              |                      Gabbro                       |
 | :-------------------------------------------------------------: | :-----------------------------------------------: | :---------------------------------------------: | :--------------------------------------------------------------: | :---------------------------------------------: | :------------------------------------------------------------: | :-----------------------------------------------: |
 | ![Aplite](assets/screenshots/aplite_diorite_flint_animated.gif) | ![Basalt](assets/screenshots/basalt_animated.gif) | ![Chalk](assets/screenshots/chalk_animated.gif) | ![Diorite](assets/screenshots/aplite_diorite_flint_animated.gif) | ![Emery](assets/screenshots/emery_animated.gif) | ![Flint](assets/screenshots/aplite_diorite_flint_animated.gif) | ![Gabbro](assets/screenshots/gabbro_animated.gif) |

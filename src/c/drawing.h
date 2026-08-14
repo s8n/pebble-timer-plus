@@ -17,6 +17,13 @@ void drawing_start_bounce_animation(bool upward);
 //! Create reset animation for focus layer
 void drawing_start_reset_animation(void);
 
+#ifdef PBL_TOUCH
+//! Get the current on-screen bounds of a main text field, including the focus border
+//! @param field_index The index of the text field (0 = hr, 2 = min, 4 = sec)
+//! @return The bounds of the field, or GRectZero if the field is currently empty
+GRect drawing_get_field_bounds(uint8_t field_index);
+#endif
+
 //! Render everything to the screen
 //! @param layer The layer being rendered onto
 //! @param ctx The layer's drawing context

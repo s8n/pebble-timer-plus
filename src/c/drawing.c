@@ -399,6 +399,17 @@ void drawing_start_reset_animation(void) {
                         FOCUS_FIELD_SHRINK_DURATION, BUTTON_HOLD_RESET_MS, CurveLinear);
 }
 
+#ifdef PBL_TOUCH
+// Get the current on-screen bounds of a main text field, including the focus border
+GRect drawing_get_field_bounds(uint8_t field_index) {
+  GRect bounds = drawing_data.text_fields[field_index];
+  if (bounds.size.w == 0) {
+    return GRectZero;
+  }
+  return grect_inset(bounds, GEdgeInsets1(-FOCUS_FIELD_BORDER));
+}
+#endif
+
 // Render everything to the screen
 void drawing_render(Layer *layer, GContext *ctx) {
   // get properties
