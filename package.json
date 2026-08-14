@@ -10,8 +10,8 @@
     "pebble-scalable": "^2.2.0"
   },
   "pebble": {
-    "displayName": "Timer+",
-    "uuid": "17bf83aa-88a9-459a-a6e5-60aa60e1dc07",
+    "displayName": "Timer+-",
+    "uuid": "cfadfdd3-74c8-423c-a627-d8cb08ae4d03",
     "sdkVersion": "3",
     "enableMultiJS": false,
     "targetPlatforms": [
