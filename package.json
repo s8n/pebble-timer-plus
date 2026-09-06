@@ -1,5 +1,5 @@
 {
-  "name": "pebble-timer-plus",
+  "name": "pebble-timer-plus-minus",
   "author": "Ycleptic Studios",
   "version": "4.4.0",
   "keywords": [
@@ -10,8 +10,8 @@
     "pebble-scalable": "^2.2.0"
   },
   "pebble": {
-    "displayName": "Timer+",
-    "uuid": "17bf83aa-88a9-459a-a6e5-60aa60e1dc07",
+    "displayName": "Timer+-",
+    "uuid": "18e8a6db-13e6-4ded-92d4-e0a1bd83fc4b",
     "sdkVersion": "3",
     "enableMultiJS": false,
     "targetPlatforms": [

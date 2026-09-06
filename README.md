@@ -1,9 +1,9 @@
-# Pebble Timer+
+# Pebble Timer+-
 
-Timer+ is a beautiful, simple timer for the Pebble Smartwatch. It will run in the background, using
+Timer+- is a beautiful, simple timer for the Pebble Smartwatch. It will run in the background, using
 the WakeUp api, so there is no need to keep the app open. Once the timer has gone off, or even while
 it is running, long pressing the select button will reset the timer. Additionally, starting a timer
-from 0:00 will cause Timer+ to go into stopwatch mode.
+from 0:00 will cause Timer+- to go into stopwatch mode.
 
 On the Pebble Time 2 the timer can also be controlled by touch: tap a time field to focus it, tap
 the focused field to advance (and start the timer), tap above or below the time to increment or
