@@ -7,9 +7,9 @@ from 0:00 will cause Timer+ to go into stopwatch mode.
 
 On the Pebble Time 2 the timer can also be controlled by touch: tap a time field to focus it, tap
 the focused field to advance (and start the timer), tap above or below the time to increment or
-decrement, drag up or down to quickly scrub the focused value, tap while counting to pause, and
-long press anywhere to reset. Touching the screen while the alarm is going off silences it, just
-like any button.
+decrement, drag up or down to quickly scrub the focused value, and long press anywhere to reset.
+While the timer is counting the touchscreen is ignored, so a stray touch cannot pause it - use the
+buttons instead. Once the alarm goes off, touching the screen silences it, just like any button.
 
 |                             Aplite                              |                      Basalt                       |                      Chalk                      |                             Diorite                              |                      Emery                      |                             Flint                              |                      Gabbro                       |
 | :-------------------------------------------------------------: | :-----------------------------------------------: | :---------------------------------------------: | :--------------------------------------------------------------: | :---------------------------------------------: | :------------------------------------------------------------: | :-----------------------------------------------: |

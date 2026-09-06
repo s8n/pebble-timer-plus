@@ -236,6 +236,13 @@ static struct {
   AppTimer *long_press_timer; //< The AppTimer used to detect a long press
 } touch_data;
 
+// Whether touch input is currently ignored
+static bool prv_touch_is_locked(void) {
+  // the touchscreen is locked while the timer is running so a stray touch cannot pause it,
+  // but a touch may still silence the alarm once the timer goes off
+  return main_data.control_mode == ControlModeCounting && !timer_is_vibrating();
+}
+
 // Cancel any scheduled long press detection
 static void prv_touch_cancel_long_press(void) {
   if (touch_data.long_press_timer) {
@@ -253,11 +260,6 @@ static void prv_touch_long_press_callback(void *data) {
 
 // Handle a completed tap gesture
 static void prv_touch_tap(GPoint point) {
-  // pause when tapped while counting, mirrors the select button
-  if (main_data.control_mode == ControlModeCounting) {
-    prv_select_click_handler(NULL, NULL);
-    return;
-  }
   // check for taps directly on a time field
   const struct {
     uint8_t field;
@@ -295,9 +297,14 @@ static void prv_touch_handler(const TouchEvent *event, void *context) {
     touch_data.start = GPoint(event->x, event->y);
     touch_data.last_step_y = event->y;
     touch_data.dragging = false;
+    prv_touch_cancel_long_press();
+    // ignore the gesture entirely while the timer is running
+    if (prv_touch_is_locked()) {
+      touch_data.consumed = true;
+      break;
+    }
     // touching the screen while the timer is going off rewinds it, like any button
     touch_data.consumed = main_timer_rewind();
-    prv_touch_cancel_long_press();
     if (touch_data.consumed) {
       layer_mark_dirty(main_data.layer);
     } else {
@@ -319,9 +326,6 @@ static void prv_touch_handler(const TouchEvent *event, void *context) {
       prv_touch_cancel_long_press();
     }
     // vertical drags scrub the focused field while editing, dragging up increments
-    if (main_data.control_mode == ControlModeCounting) {
-      break;
-    }
     int16_t steps = (touch_data.last_step_y - event->y) / TOUCH_DRAG_STEP_PX;
     if (steps) {
       for (int16_t ii = 0; ii < steps; ii++) {
